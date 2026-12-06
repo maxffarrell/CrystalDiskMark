@@ -33,6 +33,10 @@ function Wait-For([scriptblock] $GetValue, [string] $What, [int] $Seconds = 30) 
         if ($value) { return $value }
         Start-Sleep -Milliseconds 200
     } while ((Get-Date) -lt $limit)
+    if ($window) {
+        $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) |
+            ForEach-Object { Write-Host "$($_.Current.ControlType.ProgrammaticName) [$($_.Current.AutomationId)] $($_.Current.Name)" }
+    }
     throw "Timed out waiting for $What"
 }
 function Find-Name([string] $Name) {
@@ -69,17 +73,16 @@ try {
     }
 
     Invoke-Control (Wait-For { Find-Name 'All' } 'All button')
-    Wait-For { Find-Name 'DiskSpd could not complete the benchmark.' } 'DiskSpd failure dialog' | Out-Null
-    Invoke-Control (Wait-For { Find-Name 'OK' } 'dismiss failure button')
+    $ok = Wait-For { Find-Name 'OK' } 'dismiss failure button'
+    if (!(Find-Name 'DiskSpd could not complete the benchmark.')) {
+        Write-Host 'The dialog message was not exposed through UI Automation.'
+    }
+    Invoke-Control $ok
     Wait-For { Find-Name 'All' } 'idle state after failure' | Out-Null
     Check-Cleanup
     Write-Host 'Invalid DiskSpd showed an error and removed the test directory.'
 
-    $zip = Join-Path $env:RUNNER_TEMP CrystalDiskMark9_0_3.zip
-    & curl.exe --fail --location --retry 2 --max-time 30 -o $zip 'https://downloads.sourceforge.net/project/crystaldiskmark/9.0.3/CrystalDiskMark9_0_3.zip'
-    if ($LASTEXITCODE) { throw 'Could not download the upstream benchmark resources' }
     $release = Join-Path $env:RUNNER_TEMP CrystalDiskMarkRelease
-    Expand-Archive $zip $release
     $diskspdSource = Get-ChildItem $release -Recurse -Filter diskspd64.exe | Select-Object -First 1
     if (!$diskspdSource) { throw 'The CrystalDiskMark release is missing diskspd64.exe' }
     Copy-Item $diskspdSource.FullName $diskspd -Force

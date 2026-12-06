@@ -1,0 +1,86 @@
+#include <windows.h>
+#include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <iostream>
+#include <optional>
+#include <thread>
+#include "BenchmarkEngine.h"
+
+using namespace std::chrono_literals;
+
+int wmain(int argc, wchar_t** argv)
+{
+    assert(argc == 3);
+    std::filesystem::path root = argv[2];
+    std::filesystem::create_directory(root);
+    auto invalidExe = root / L"invalid.exe";
+    std::ofstream(invalidExe) << "Invalid Windows executable";
+
+    cdm::BenchmarkEngine engine;
+    cdm::BenchConfig config;
+    config.rootPath = root.wstring() + L"\\";
+    config.diskSpdPath = argv[1];
+    config.testCount = 1;
+    config.testSizeMiB = 16;
+    config.benchSize[0] = 1024;
+    config.benchQueues[0] = 1;
+    config.benchThreads[0] = 1;
+    config.slots = { 0 };
+    config.measureTime = 1;
+    config.intervalTime = 0;
+
+    auto run = [&](cdm::BenchConfig const& settings, bool stop)
+    {
+        struct Result
+        {
+            cdm::BenchResults scores{};
+            std::optional<cdm::BenchError> error;
+        } result;
+
+        std::promise<void> running;
+        std::promise<void> finished;
+        auto runningFuture = running.get_future();
+        auto finishedFuture = finished.get_future();
+        cdm::BenchCallbacks callbacks;
+        callbacks.status = [&](auto const& status)
+        {
+            if (stop && status == L"Preparing... Sequential Read")
+            {
+                running.set_value();
+            }
+        };
+        callbacks.error = [&](auto error) { result.error = error; };
+        callbacks.score = [&](auto const& scores) { result.scores = scores; };
+        callbacks.finished = [&] { finished.set_value(); };
+        assert(engine.Start(settings, {}, callbacks));
+        if (stop)
+        {
+            assert(runningFuture.wait_for(10s) == std::future_status::ready);
+            std::this_thread::sleep_for(1s);
+            engine.Stop();
+        }
+        assert(finishedFuture.wait_for(20s) == std::future_status::ready);
+
+        for (auto const& entry : std::filesystem::directory_iterator(root))
+        {
+            assert(entry.path() == invalidExe);
+        }
+        return result;
+    };
+
+    auto badConfig = config;
+    badConfig.diskSpdPath = invalidExe.wstring();
+    assert(run(badConfig, false).error == cdm::BenchError::DiskSpdFailed);
+    std::cout << "Invalid executable reported a DiskSpd error and cleaned up\n";
+    auto result = run(config, false);
+    assert(!result.error);
+    assert(result.scores.readScore[0] > 0 && result.scores.writeScore[0] > 0);
+    assert(result.scores.readLatency[0] > 0 && result.scores.writeLatency[0] > 0);
+    std::cout << "Upstream DiskSpd returned positive read and write throughput and latency\n";
+    config.measureTime = 9;
+    assert(!run(config, true).error);
+    std::cout << "Stopped a new run promptly and cleaned up\n";
+}

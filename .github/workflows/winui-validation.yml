@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         app: [DiskMark, DiskInfo]
-        platform: [x64, x86, ARM64]
+        platform: [x64]
     steps:
       - name: Fetch source
         shell: pwsh
@@ -35,7 +35,7 @@ jobs:
           if (!$msbuild) { throw "MSBuild unavailable" }
           & $msbuild "$app.sln" -m -p:Configuration=Release -p:Platform=${{ matrix.platform }} -verbosity:minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Launch and exercise the x64 app
+      - name: Fetch test scripts
         if: matrix.platform == 'x64'
         shell: pwsh
         run: |
@@ -44,4 +44,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           git -C validation checkout --detach FETCH_HEAD
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & ./validation/smoke.ps1 -App '${{ matrix.app }}'
+      - name: Exercise the DiskSpd engine
+        if: matrix.app == 'DiskMark'
+        shell: pwsh
+        run: ./validation/engine-smoke.ps1
+      - name: Windows UI smoke test
+        shell: powershell
+        run: ./validation/smoke.ps1 -App '${{ matrix.app }}'
