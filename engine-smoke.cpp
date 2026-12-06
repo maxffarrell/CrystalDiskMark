@@ -23,6 +23,11 @@ int wmain(int argc, wchar_t** argv)
     std::filesystem::create_directory(root);
     auto invalidExe = root / L"invalid.exe";
     std::ofstream(invalidExe) << "Invalid Windows executable";
+    DWORD binaryType = 0;
+    if (GetBinaryTypeW(invalidExe.c_str(), &binaryType))
+    {
+        std::cout << "Windows reported binary type " << binaryType << " for the invalid executable" << std::endl;
+    }
 
     cdm::BenchmarkEngine engine;
     cdm::BenchConfig config;

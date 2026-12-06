@@ -19,7 +19,7 @@ jobs:
         run: |
           $app = '${{ matrix.app }}'
           $repo = "https://github.com/maxffarrell/Crystal${app}.git"
-          $commit = if ($app -eq 'DiskMark') { 'c6cda5e5bd2acd90730555d3ba6c4b22bd937978' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
+          $commit = if ($app -eq 'DiskMark') { '0e5698cd05055c17b6339adfeea60459d20f2682' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
           git init src
           git -C src fetch --depth=1 $repo $commit
           git -C src checkout --detach FETCH_HEAD
