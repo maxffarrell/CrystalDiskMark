@@ -60,15 +60,30 @@ try {
 
     if ($App -eq 'DiskInfo') {
         Wait-For { Find-Name 'Health Status' } 'health status view' | Out-Null
-        Wait-For { Find-Name 'Disk Not Found' } 'no-SMART-disk view' -Seconds 60 | Out-Null
+        $models = @(Get-CimInstance Win32_DiskDrive | ForEach-Object { $_.Model.Trim() })
+        Write-Host "Windows detected: $($models -join ', ')"
+        $findDiskView = {
+            $missing = Find-Name 'Disk Not Found'
+            if ($missing) { return $missing }
+            foreach ($element in $window.FindAll([Windows.Automation.TreeScope]::Descendants,
+                [Windows.Automation.Condition]::TrueCondition)) {
+                $name = $element.Current.Name
+                foreach ($model in $models) {
+                    if ($name -like "*$model*") { return $element }
+                }
+            }
+        }
+        $diskView = Wait-For $findDiskView 'populated or empty disk view' -Seconds 60
+        Write-Host "CrystalDiskInfo disk view: $($diskView.Current.Name)"
         $shell = New-Object -ComObject WScript.Shell
         if (!$shell.AppActivate($process.Id)) { throw 'Could not activate CrystalDiskInfo' }
         $shell.SendKeys('{F6}')
-        Wait-For { Find-Name 'Disk Not Found' } 'disk view after F6' | Out-Null
+        Start-Sleep -Seconds 2
+        Wait-For $findDiskView 'disk view after F6' | Out-Null
         $shell.SendKeys('{F5}')
         Start-Sleep -Seconds 2
-        if ($process.HasExited) { throw "Refresh exited with $($process.ExitCode)" }
-        Write-Host 'CrystalDiskInfo displayed its disk view and remained running after F6 and F5.'
+        Wait-For $findDiskView 'disk view after F5' | Out-Null
+        Write-Host 'CrystalDiskInfo displayed its disk view after F6 and F5.'
         return
     }
 

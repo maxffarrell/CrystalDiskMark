@@ -21,7 +21,12 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer
 $vs = & $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 Push-Location $test
 try {
-    & cmd.exe /c "`"`"$vs\VC\Auxiliary\Build\vcvars64.bat`" && cl /nologo /std:c++20 /EHsc engine-smoke.cpp BenchmarkEngine.cpp /link winmm.lib`""
+    @"
+@echo off
+call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+cl /nologo /std:c++20 /EHsc engine-smoke.cpp BenchmarkEngine.cpp /link winmm.lib
+"@ | Set-Content build-engine.cmd -Encoding ASCII
+    & cmd.exe /c build-engine.cmd
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & ./engine-smoke.exe $diskspd (Join-Path $env:RUNNER_TEMP engine-scratch)
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
