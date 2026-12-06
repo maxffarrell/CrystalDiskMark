@@ -2,11 +2,15 @@ param([ValidateSet('DiskMark', 'DiskInfo')] [string] $App)
 $ErrorActionPreference = 'Stop'
 
 $installer = Join-Path $env:RUNNER_TEMP WindowsAppRuntimeInstall-x64.exe
-Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+Write-Host 'Downloading the Windows App Runtime'
+Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer -TimeoutSec 40
+Write-Host 'Checking the Windows App Runtime signature'
 if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'Invalid Windows App Runtime signature' }
+Write-Host 'Installing the Windows App Runtime'
 $install = Start-Process $installer -ArgumentList '--quiet' -Wait -PassThru
 if ($install.ExitCode -ne 0) { throw "Runtime installation exited with $($install.ExitCode)" }
 
+Write-Host 'Preparing app launch'
 $output = Resolve-Path 'src/Build/WinUI/x64/Release'
 $scratch = New-Item (Join-Path $env:RUNNER_TEMP benchmark-scratch) -ItemType Directory
 if ($App -eq 'DiskMark') {

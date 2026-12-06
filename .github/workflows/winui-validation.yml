@@ -49,5 +49,6 @@ jobs:
         shell: pwsh
         run: ./validation/engine-smoke.ps1
       - name: Windows UI smoke test
-        shell: powershell
+        timeout-minutes: 4
+        shell: pwsh
         run: ./validation/smoke.ps1 -App '${{ matrix.app }}'
