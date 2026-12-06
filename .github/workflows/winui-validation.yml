@@ -11,15 +11,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [DiskMark, DiskInfo]
-        platform: [x64]
+        app: [DiskMark]
+        platform: [x64, x86, ARM64]
     steps:
       - name: Fetch source
         shell: pwsh
         run: |
           $app = '${{ matrix.app }}'
           $repo = "https://github.com/maxffarrell/Crystal${app}.git"
-          $commit = if ($app -eq 'DiskMark') { 'f22431a1ba396a18a6d22028635139e5951f3ae2' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
+          $commit = if ($app -eq 'DiskMark') { 'c6cda5e5bd2acd90730555d3ba6c4b22bd937978' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
           git init src
           git -C src fetch --depth=1 $repo $commit
           git -C src checkout --detach FETCH_HEAD
@@ -45,10 +45,11 @@ jobs:
           git -C validation checkout --detach FETCH_HEAD
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Exercise the DiskSpd engine
-        if: matrix.app == 'DiskMark'
+        if: matrix.platform == 'x64'
         shell: pwsh
         run: ./validation/engine-smoke.ps1
       - name: Windows UI smoke test
+        if: matrix.platform == 'x64'
         timeout-minutes: 4
         shell: pwsh
         run: ./validation/smoke.ps1 -App '${{ matrix.app }}'

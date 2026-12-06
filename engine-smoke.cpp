@@ -13,6 +13,11 @@ using namespace std::chrono_literals;
 
 int wmain(int argc, wchar_t** argv)
 {
+    if (argc > 3)
+    {
+        // The benchmark launches this test executable with DiskSpd arguments.
+        return 0;
+    }
     assert(argc == 3);
     std::filesystem::path root = argv[2];
     std::filesystem::create_directory(root);
@@ -75,6 +80,9 @@ int wmain(int argc, wchar_t** argv)
     badConfig.diskSpdPath = invalidExe.wstring();
     assert(run(badConfig, false).error == cdm::BenchError::DiskSpdFailed);
     std::cout << "Invalid executable reported a DiskSpd error and cleaned up\n";
+    badConfig.diskSpdPath = std::filesystem::absolute(argv[0]).wstring();
+    assert(run(badConfig, false).error == cdm::BenchError::DiskSpdFailed);
+    std::cout << "A child exiting without a score reported an error and cleaned up\n";
     auto result = run(config, false);
     assert(!result.error);
     assert(result.scores.readScore[0] > 0 && result.scores.writeScore[0] > 0);
