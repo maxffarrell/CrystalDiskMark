@@ -12,14 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         app: [DiskMark, DiskInfo]
-        platform: [x64, Win32, ARM64]
+        platform: [x64, x86, ARM64]
     steps:
       - name: Fetch source
         shell: pwsh
         run: |
           $app = '${{ matrix.app }}'
           $repo = "https://github.com/maxffarrell/Crystal${app}.git"
-          $commit = if ($app -eq 'DiskMark') { '30665a0186fa5003be8187e9931e53853de597e6' } else { 'd17e3c2d7c6abd3bc1ac577b7bf66fb65c6cacf0' }
+          $commit = if ($app -eq 'DiskMark') { 'f22431a1ba396a18a6d22028635139e5951f3ae2' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
           git init src
           git -C src fetch --depth=1 $repo $commit
           git -C src checkout --detach FETCH_HEAD
@@ -35,3 +35,13 @@ jobs:
           if (!$msbuild) { throw "MSBuild unavailable" }
           & $msbuild "$app.sln" -m -p:Configuration=Release -p:Platform=${{ matrix.platform }} -verbosity:minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Launch and exercise the x64 app
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          git init validation
+          git -C validation fetch --depth=1 https://github.com/maxffarrell/CrystalDiskMark.git '${{ github.sha }}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C validation checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./validation/smoke.ps1 -App '${{ matrix.app }}'
