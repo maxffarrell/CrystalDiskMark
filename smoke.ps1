@@ -91,7 +91,7 @@ try {
         return
     }
 
-    Invoke-Control (Wait-For { Find-Name 'All' } 'All button')
+    Invoke-Control (Wait-For { $all = Find-Name 'All'; if ($all.Current.IsEnabled) { $all } } 'enabled All button')
     $ok = Wait-For { Find-Name 'OK' } 'dismiss failure button'
     if (!(Find-Name 'DiskSpd could not complete the benchmark.')) {
         Write-Host 'The dialog message was not exposed through UI Automation.'

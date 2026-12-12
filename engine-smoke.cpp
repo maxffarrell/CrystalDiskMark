@@ -46,6 +46,7 @@ int wmain(int argc, wchar_t** argv)
     {
         struct Result
         {
+            int updates = 0;
             cdm::BenchResults scores{};
             std::optional<cdm::BenchError> error;
         } result;
@@ -57,20 +58,26 @@ int wmain(int argc, wchar_t** argv)
         cdm::BenchCallbacks callbacks;
         callbacks.status = [&](auto const& status)
         {
-            if (stop && status == L"Preparing... Sequential Read")
+            if (stop && (settings.intervalTime ? status.starts_with(L"Interval Time") : status == L"Preparing... Sequential Read"))
             {
                 running.set_value();
             }
         };
         callbacks.error = [&](auto error) { result.error = error; };
-        callbacks.score = [&](auto const& scores) { result.scores = scores; };
+        callbacks.score = [&](auto const& scores) { ++result.updates; result.scores = scores; };
         callbacks.finished = [&] { finished.set_value(); };
         assert(engine.Start(settings, {}, callbacks));
         if (stop)
         {
             assert(runningFuture.wait_for(10s) == std::future_status::ready);
-            std::this_thread::sleep_for(1s);
+            std::this_thread::sleep_for(settings.intervalTime ? 50ms : 1000ms);
+            auto start = std::chrono::steady_clock::now();
             engine.Stop();
+            if (settings.intervalTime)
+            {
+                assert(finishedFuture.wait_for(750ms) == std::future_status::ready);
+                std::cout << "Interval stop to cleanup (ms): " << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() << std::endl;
+            }
         }
         assert(finishedFuture.wait_for(20s) == std::future_status::ready);
 
@@ -90,9 +97,14 @@ int wmain(int argc, wchar_t** argv)
     std::cout << "A child exiting without a score reported an error and cleaned up\n";
     auto result = run(config, false);
     assert(!result.error);
+    assert(result.updates == 2);
+    std::cout << "Score notifications: " << result.updates << std::endl;
     assert(result.scores.readScore[0] > 0 && result.scores.writeScore[0] > 0);
     assert(result.scores.readLatency[0] > 0 && result.scores.writeLatency[0] > 0);
     std::cout << "Upstream DiskSpd returned positive read and write throughput and latency\n";
+    config.intervalTime = 10;
+    assert(!run(config, true).error);
+    config.intervalTime = 0;
     config.measureTime = 9;
     assert(!run(config, true).error);
     std::cout << "Stopped a new run promptly and cleaned up\n";
