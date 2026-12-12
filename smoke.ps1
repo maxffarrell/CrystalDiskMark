@@ -88,6 +88,10 @@ try {
         Start-Sleep -Seconds 2
         Wait-For $findDiskView 'disk view after F5' | Out-Null
         Write-Host 'CrystalDiskInfo displayed its disk view after F6 and F5.'
+        Set-Clipboard -Value 'Awaiting report'
+        $shell.SendKeys('^c')
+        Wait-For { (Get-Clipboard -Raw) -match '(?s)CrystalDiskInfo .*Crystal Dew World' } 'clipboard report' | Out-Null
+        Write-Host 'Verified asynchronous CrystalDiskInfo clipboard report.'
         return
     }
 

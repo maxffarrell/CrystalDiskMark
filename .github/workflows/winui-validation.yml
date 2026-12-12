@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [DiskMark]
+        app: [DiskInfo]
         platform: [x64, x86, ARM64]
     steps:
       - name: Fetch source
@@ -19,7 +19,7 @@ jobs:
         run: |
           $app = '${{ matrix.app }}'
           $repo = "https://github.com/maxffarrell/Crystal${app}.git"
-          $commit = if ($app -eq 'DiskMark') { 'aa6b55e5e87899798200f1eddc0e2bd80c070bd3' } else { '30ffc40cc2154d29f28dfb25f721319a1afd7aa3' }
+          $commit = if ($app -eq 'DiskMark') { 'aa6b55e5e87899798200f1eddc0e2bd80c070bd3' } else { 'fab38cb6e93eef76b9d5040840bde7c6b35a1325' }
           git init src
           git -C src fetch --depth=1 $repo $commit
           git -C src checkout --detach FETCH_HEAD
