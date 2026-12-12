@@ -64,18 +64,12 @@ try {
 
     if ($App -eq 'DiskInfo') {
         Wait-For { Find-Name 'Health Status' } 'health status view' | Out-Null
-        $models = @(Get-CimInstance Win32_DiskDrive | ForEach-Object { $_.Model.Trim() })
-        Write-Host "Windows detected: $($models -join ', ')"
+        # The NVMe identify model can differ from the WMI friendly name.
+        $modelCondition = [Windows.Automation.PropertyCondition]::new(
+            [Windows.Automation.AutomationElement]::AutomationIdProperty, 'ModelText')
         $findDiskView = {
-            $missing = Find-Name 'Disk Not Found'
-            if ($missing) { return $missing }
-            foreach ($element in $window.FindAll([Windows.Automation.TreeScope]::Descendants,
-                [Windows.Automation.Condition]::TrueCondition)) {
-                $name = $element.Current.Name
-                foreach ($model in $models) {
-                    if ($name -like "*$model*") { return $element }
-                }
-            }
+            $model = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modelCondition)
+            if ($model -and $model.Current.Name.Trim()) { return $model }
         }
         $diskView = Wait-For $findDiskView 'populated or empty disk view' -Seconds 60
         Write-Host "CrystalDiskInfo disk view: $($diskView.Current.Name)"
@@ -84,12 +78,25 @@ try {
         $shell.SendKeys('{F6}')
         Start-Sleep -Seconds 2
         Wait-For $findDiskView 'disk view after F6' | Out-Null
+        $firstRow = Find-Name 'Power Cycles'
+        if ($firstRow) { $oldId = $firstRow.GetRuntimeId() -join ',' }
         $shell.SendKeys('{F5}')
         Start-Sleep -Seconds 2
         Wait-For $findDiskView 'disk view after F5' | Out-Null
         Write-Host 'CrystalDiskInfo displayed its disk view after F6 and F5.'
+        if ($firstRow) {
+            $newRow = Wait-For { Find-Name 'Power Cycles' } 'SMART attribute after refresh'
+            Write-Host "Power Cycles element retained after F5: $(($newRow.GetRuntimeId() -join ',') -eq $oldId)"
+        }
         Set-Clipboard -Value 'Awaiting report'
         $shell.SendKeys('^c')
+        Start-Sleep -Milliseconds 800
+        if ((Get-Clipboard -Raw) -eq 'Awaiting report') {
+            Write-Host 'Invoking Copy through the Edit menu.'
+            $edit = Find-Name 'Edit'
+            $edit.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            Invoke-Control (Wait-For { Find-Name 'Copy' } 'Copy menu command')
+        }
         Wait-For { (Get-Clipboard -Raw) -match '(?s)CrystalDiskInfo .*Crystal Dew World' } 'clipboard report' | Out-Null
         Write-Host 'Verified asynchronous CrystalDiskInfo clipboard report.'
         return
